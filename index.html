@@ -13,15 +13,15 @@ body{margin:0 auto;max-width:560px;min-height:100dvh;padding:14px 16px 28px;back
 h1{font-size:22px;margin:0}
 #st{border-radius:12px;padding:10px 14px;background:#ffd9d2;font-weight:700}#st.on{background:#c8f2d0}
 form{display:flex;gap:8px}
-input{flex:1;min-width:0;font:inherit;font-size:24px;padding:12px;border:3px solid var(--ink);border-radius:14px;background:#fff;color:inherit}
+input{flex:1 1 0;width:0;min-width:0;font:inherit;font-size:24px;padding:12px;border:3px solid var(--ink);border-radius:14px;background:#fff;color:inherit}
 button{font:inherit;font-weight:700;min-height:52px;padding:8px 16px;border:3px solid var(--ink);border-radius:14px;background:var(--paper);color:inherit;touch-action:manipulation}
 button:disabled{opacity:.4}:focus-visible{outline:3px solid var(--go);outline-offset:2px}
 .big{font-size:32px;min-height:92px;background:var(--go);color:#fff;width:100%}
 #msg{min-height:1.4em;font-weight:700}
-ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 li{display:flex;align-items:center;gap:10px;background:#fff;border-radius:14px;padding:6px 6px 6px 14px;font-size:24px;font-weight:700}
 li span{flex:1;min-width:0;overflow-wrap:anywhere}li button{font-size:16px;min-height:44px;padding:6px 10px}li.fix{background:var(--sun)}#fixed{background:var(--sun);border-radius:12px;padding:10px 14px;font-weight:700}
-section{display:grid;gap:12px}
+section{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}html,body{overflow-x:hidden}form button{flex:none;white-space:nowrap}
 .who{font-size:40px;font-weight:800;text-align:center;background:var(--sun);border-radius:18px;padding:18px;overflow-wrap:anywhere}
 </style>
 </head>
