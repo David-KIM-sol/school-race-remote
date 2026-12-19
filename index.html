@@ -61,12 +61,12 @@ function relay(room,on,status){
 }
 const okRoom=r=>/^[\w-]{8,60}$/.test(r)?r:'';
 const $=id=>document.getElementById(id);
-const room=okRoom(location.hash.slice(1)||(()=>{try{return localStorage.getItem('school-room')||''}catch(e){return''}})());
+const room=okRoom(new URLSearchParams(location.search).get('room')??'school-race-live'); // ?room=은 시험할 때만 쓴다
 let S=null,at=0,net=false,wait=null,send=()=>{};
 const fresh=()=>net&&Date.now()-at<8000;
 function show(){
   const on=fresh();$('st').className=on?'on':'';
-  $('st').textContent=!room?'받으신 전용 링크로 열어 주세요':on?'앞 화면과 연결됐어요':net?'마스터 화면을 기다리는 중 · 방송실에서 화면을 띄워 주세요':'인터넷에 연결하는 중…';
+  $('st').textContent=on?'앞 화면과 연결됐어요':net?'마스터 화면을 기다리는 중 · 방송실에서 화면을 띄워 주세요':'인터넷에 연결하는 중…';
   for(const m of['setup','race','win'])$(m).hidden=S?.mode!==m;
   document.querySelectorAll('button').forEach(b=>b.disabled=!on);
   if(!S)return;
@@ -89,7 +89,6 @@ $('f').onsubmit=e=>{
 for(const id of['go','clear','stop','pick','again','edit'])$(id).onclick=()=>{if(id==='clear'&&!confirm('명단을 모두 지울까요?'))return;send('press',{id})};
 setInterval(()=>{if(wait&&Date.now()-wait.t>5000){$('msg').textContent=wait.n+'가 안 들어갔어요. 다시 보내 주세요';wait=null}show()},1000);
 if(room&&RELAY.url){
-  try{localStorage.setItem('school-room',room)}catch(e){}
   const push=relay(room,(ev,p)=>{
     if(ev!=='state'||!Array.isArray(p.names)||!Array.isArray(p.visited)||p.master<S?.master&&fresh())return;
     S=p;at=Date.now();

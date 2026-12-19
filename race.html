@@ -427,9 +427,8 @@ document.fonts?.ready?.then(()=>{if(!racing)render(0)});
 try{const v=JSON.parse(load(VKEY)||'[]');if(Array.isArray(v))visited=v.filter(x=>typeof x==='string')}catch(e){}
 box.value=load(KEY)??EX;fix=load(FKEY)??'';$('when').value=load(WKEY)??'이번 주 수요일';
 build();
-/* 마스터 화면: 주소 끝 #비밀코드(또는 ROOM)가 있을 때만 핸드폰 리모컨과 이어진다. 끊겨도 화면 단추는 그대로 쓴다 */
-const ROOM='';
-const room=okRoom(location.hash.slice(1)||ROOM);
+/* 마스터 화면: 열기만 하면 핸드폰 리모컨과 이어진다. 끊겨도 화면 단추는 그대로 쓴다 */
+const room=okRoom(new URLSearchParams(location.search).get('room')??'school-race-live'); // ?room=은 시험할 때만 쓴다
 // 예배에서는 학교가 그 자리에서 정해진다: 예시 없이 빈 명단으로 시작하고, 지난 명단과 1등 지정은 그날만 남긴다(실수로 닫았다 열어도 이어지게)
 if(room){const d=new Date().toDateString(),old=load('school-day')!==d;save('school-day',d);if(old)setFix('');if(old||box.value.trim()===EX){box.value='';build()}}
 function audio(){if(!soundOn)return;try{ac??=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}linkText()}
