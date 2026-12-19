@@ -23,11 +23,13 @@ li{display:flex;align-items:center;gap:10px;background:#fff;border-radius:14px;p
 li span{flex:1;min-width:0;overflow-wrap:anywhere}li button{font-size:16px;min-height:44px;padding:6px 10px}li.fix{background:var(--sun)}#fixed{background:var(--sun);border-radius:12px;padding:10px 14px;font-weight:700}
 section{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}html,body{overflow-x:hidden}form button{flex:none;white-space:nowrap}
 .who{font-size:40px;font-weight:800;text-align:center;background:var(--sun);border-radius:18px;padding:18px;overflow-wrap:anywhere}
+#speed{display:flex;gap:6px;align-items:center}#speed b{flex:none}#speed button{flex:1 1 0;min-width:0;padding:8px 0;font-size:22px}#speed button[aria-pressed=true]{background:var(--sun)}
 </style>
 </head>
 <body>
 <h1>학교 달리기 리모컨</h1>
 <div id="st" role="status">연결하는 중…</div>
+<div id="speed" role="group" aria-label="달리기 속도" hidden><b>속도</b></div>
 <section id="setup" hidden>
   <form id="f"><input id="name" maxlength="20" placeholder="학교 이름" aria-label="학교 이름" autocomplete="off" autocorrect="off" enterkeyhint="send"><button>보내기</button></form>
   <div id="msg" role="status"></div>
@@ -76,6 +78,7 @@ function show(){
   if(!S)return;
   if(!S.canRun)$('go').disabled=true;if(S.picked)$('pick').disabled=true;if(!S.canRun)$('again').disabled=true;
   $('pick').textContent=S.picked?'정했어요!':'이 학교로 정하기';
+  $('speed').hidden=S.mode==='win';document.querySelectorAll('#speed button').forEach((b,i)=>b.setAttribute('aria-pressed',S.speed===i+1));
   $('lead').textContent=S.lead?'지금 1등 · '+S.lead:'준비…';
   $('wn').textContent=S.winner||'';
 }
@@ -90,6 +93,7 @@ $('f').onsubmit=e=>{
   const back=S.visited.includes(n);if(back&&!confirm(n+'는 다녀온 학교예요. 다시 넣을까요?'))return;
   wait={n,t:Date.now()};$('msg').textContent=n+' 보내는 중…';send('add',{name:n,back});
 };
+for(let n=1;n<7;n++){const b=document.createElement('button');b.type='button';b.textContent=n;b.setAttribute('aria-label',n+'단');b.onclick=()=>send('speed',{n});$('speed').append(b)}
 for(const id of['go','clear','stop','pick','again','edit'])$(id).onclick=()=>{if(id==='clear'&&!confirm('명단을 모두 지울까요?'))return;send('press',{id})};
 setInterval(()=>{if(wait&&Date.now()-wait.t>5000){$('msg').textContent=wait.n+'가 안 들어갔어요. 다시 보내 주세요';wait=null}show()},1000);
 if(room&&RELAY.url){

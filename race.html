@@ -181,7 +181,9 @@ const COLORS=['#ff4f36','#ffb703','#2ec4b6','#4d7cfe','#b565f2','#ff7eb6','#7bd1
 const MAX=40, KEY='car-race-names', VKEY='school-visited', WKEY='school-when',FKEY='school-fix', INK='#1c2140', FONT="'Single Day','Apple SD Gothic Neo','Malgun Gothic',sans-serif";
 const box=$('names'), cv=$('track'), board=$('board');
 let g=cv.getContext('2d');
-let kids=[], raf=0, timers=[], soundOn=true, ac=null, fxRaf=0, visited=[], winner=null;
+const SPEEDS=[1,1.25,1.5,1.8,2.2,2.8]; // 1~6단: 달리는 시간 약 45·36·30·25·20·16초. 순위는 그대로, 보여 주는 빠르기만 바뀐다
+let speed=Math.min(6,Math.max(1,+load('school-speed')||1));
+let kids=[], raf=0, timers=[], soundOn=true, ac=null, out=null, fxRaf=0, visited=[], winner=null;
 let fix='';
 function setFix(n){fix=n;save(FKEY,n)}
 let W=0,H=0,DPR=1,SC=1,OX=0,camY=0,racing=false,lastBoard=0,prevNow=0,acc=0,slow=1,beat=0;
@@ -356,7 +358,7 @@ function mode(m){document.body.dataset.mode=m}
 function flash(s,big,up){const num=$('num');num.hidden=false;num.innerHTML='<span></span>';num.firstChild.textContent=s;num.style.fontSize=big?'':up?'min(11vw,14vh)':'min(17vw,26vh)';num.style.placeItems=up?'start center':'';num.style.paddingTop=up?'14vh':''}
 function beep(f,d,when=0,type='square',vol=.12){
   if(!soundOn||!ac)return;
-  try{const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+when;o.type=type;o.frequency.value=f;v.gain.setValueAtTime(vol,t);v.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}
+  try{const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+when;o.type=type;o.frequency.value=f;v.gain.setValueAtTime(vol,t);v.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(v).connect(out);o.start(t);o.stop(t+d)}catch(e){}
 }
 const TUNE=[262,330,392,330,349,440,523,440,392,494,587,494,523,392,330,392];
 function music(){const s=phase==='final'?.16:.22;if(simT-beat<s&&simT>=beat)return;beat=simT;music.n=((music.n??-1)+1)%16;beep(TUNE[music.n],.14,0,'triangle',.07);if(music.n%2===0)beep(TUNE[music.n]/2,.12,0,'square',.025)}
@@ -374,7 +376,7 @@ function tick(now){
   const dt=Math.max(0,Math.min(.1,(now-prevNow)/1000));prevNow=now;let o=ranked();
   // 교문 앞에서 1·2등이 붙어 있으면 느린 화면
   const tight=!doneN&&FIN-o[0].d<170&&o[0].d-o[1].d<80;slow+=((tight?.45:1)-slow)*.15;
-  for(acc+=dt*slow;acc>=STEP;acc-=STEP)step(STEP);
+  for(acc+=dt*slow*SPEEDS[speed-1];acc>=STEP;acc-=STEP)step(STEP);
   o=ranked();follow(dt);music();
   if(o[0]!==leadNow){if(simT>2&&!doneN&&simT-leadT>2){say(o[0],'1등으로 치고 나가요!');leadT=simT}leadNow=o[0]}
   if(now-lastBoard>140){lastBoard=now;updateBoard();$('lead').textContent=o[0].rank?'1등 · '+o[0].name:'지금 1등 · '+o[0].name}
@@ -435,17 +437,21 @@ build();
 const room=okRoom(new URLSearchParams(location.search).get('room')??'school-race-live'); // ?room=은 시험할 때만 쓴다
 // 예배에서는 학교가 그 자리에서 정해진다: 예시 없이 빈 명단으로 시작하고, 지난 명단과 1등 지정은 그날만 남긴다(실수로 닫았다 열어도 이어지게)
 if(room){const d=new Date().toDateString(),old=load('school-day')!==d;save('school-day',d);if(old)setFix('');if(old||box.value.trim()===EX){box.value='';build()}}
-function audio(){if(!soundOn)return;try{ac??=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}linkText()}
+function audio(){if(!soundOn)return;try{ac??=new (window.AudioContext||window.webkitAudioContext)();
+  if(!out){out=ac.createGain();out.gain.value=6;const c=ac.createDynamicsCompressor();out.connect(c).connect(ac.destination)}
+  if(navigator.audioSession)navigator.audioSession.type='playback'; // 아이패드가 무음이어도 나게
+  if(ac.state!=='running')ac.resume().then(linkText,()=>{})}catch(e){}linkText()}
 let linked=false,hand=false;
 $('hand').onclick=()=>{hand=!hand;linkText();size()};
 function linkText(){document.body.classList.toggle('linked',!!room&&!hand);$('hand').textContent=hand?'적는 칸 닫기':'직접 적기';const e=$('link');e.hidden=$('hand').hidden=!room;e.textContent=linked?(ac?.state==='running'||!soundOn?'핸드폰 연결 준비됨':'핸드폰 연결 준비됨 · 소리가 나게 이 화면을 한 번 눌러 주세요'):'핸드폰과 연결하는 중…'}
-document.addEventListener('pointerdown',()=>{audio();setTimeout(linkText,300)});
+// 아이패드 사파리는 손을 뗄 때(touchend·click)만 소리를 허락한다
+for(const e of['pointerdown','touchend','click'])document.addEventListener(e,ev=>{if(ev.isTrusted&&ac?.state!=='running')audio()});
 if(room&&RELAY.url){
   const ME=Date.now()+Math.random(); // 경주 화면이 여러 개 열리면 리모컨은 가장 나중에 연 것 하나만 따른다
   const now=()=>$('win').hidden?document.body.dataset.mode:'win';
   const ALLOW={setup:['go','clear'],race:['stop'],win:['pick','again','edit']};
   let last='',lastT=0;
-  const tell=force=>{const m=now(),o=kids.length?ranked():[],s={master:ME,mode:m,names:parse(),visited,example:box.value.trim()===EX,lead:m==='race'&&racing?o[0]?.name:'',winner:m==='win'?winner?.name:'',picked:$('pick').disabled,fix:parse().includes(fix)?fix:'',canRun:parse().length>1},j=JSON.stringify(s);
+  const tell=force=>{const m=now(),o=kids.length?ranked():[],s={master:ME,mode:m,names:parse(),visited,example:box.value.trim()===EX,lead:m==='race'&&racing?o[0]?.name:'',speed,winner:m==='win'?winner?.name:'',picked:$('pick').disabled,fix:parse().includes(fix)?fix:'',canRun:parse().length>1},j=JSON.stringify(s);
     if(force||j!==last||Date.now()-lastT>3000){last=j;lastT=Date.now();send('state',s)}};
   const send=relay(room,(ev,p)=>{
     if(ev!=='hello'&&p.to!==ME)return;
@@ -455,6 +461,7 @@ if(room&&RELAY.url){
       if(p.back)visited=visited.filter(x=>x!==name),save(VKEY,JSON.stringify(visited));
       const list=box.value.trim()===EX?[]:box.value.split('\n').map(x=>x.trim()).filter(Boolean);
       if(!list.includes(name)&&list.length<MAX)list.push(name);box.value=list.join('\n');build();
+    }else if(ev==='speed'&&[1,2,3,4,5,6].includes(p.n)){speed=p.n;save('school-speed',speed)
     }else if(ev==='fix'&&m==='setup'&&(!name||parse().includes(name)))setFix(name);
     else if(ev==='del'&&m==='setup'&&name){if(fix===name)setFix('');box.value=box.value.split('\n').filter(x=>x.trim()!==name).join('\n');build()}
     else if(ev!=='hello')return;
