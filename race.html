@@ -59,7 +59,7 @@ body[data-mode="setup"] #stop{display:none}
     <div class="tools">
       <button id="snd" type="button" class="setup-only" aria-pressed="true">소리 켬</button>
       <button id="full" type="button" class="setup-only">전체 화면</button>
-      <button id="hand" type="button">여기서 직접 적기</button>
+      <button id="hand" type="button" hidden>직접 적기</button>
       <button id="stop" type="button">그만하기</button>
     </div>
   </div>
@@ -68,7 +68,7 @@ body[data-mode="setup"] #stop{display:none}
 <style>
 #setup{flex:0 0 auto;background:var(--paper);border-bottom:4px solid var(--ink);padding:12px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:stretch}
 body[data-mode="race"] #setup,body.linked #setup{display:none}
-#hand{display:none}body.linked[data-mode="setup"] #hand{display:block}
+body[data-mode="race"] #hand{display:none}
 #setup label{font-family:var(--display);font-size:16px;display:block;margin-bottom:4px}
 #setup small{font-size:13px;opacity:.75}
 #names{width:100%;height:clamp(84px,18vh,200px);resize:vertical;border:2.5px solid var(--ink);border-radius:12px;padding:8px 10px;font-size:17px;line-height:1.45;background:#fff}
@@ -155,9 +155,10 @@ body[data-mode="setup"]:not(.linked) #board{display:none}
 /* 핸드폰 ↔ 마스터 화면 전달 통로(Supabase Realtime 방송, 저장 안 함). run.html과 remote.html이 같은 코드를 쓴다 */
 const RELAY={url:'wss://ntxfohbhxtrnpujsngir.supabase.co/realtime/v1/websocket',key:'sb_publishable_HfNqdxQptD56BK5izntQ_A_ZA6GtF87'};
 function relay(room,on,status){
-  const T='realtime:school-'+room;let ws,ref=0,hb,seen=0;
+  const T='realtime:school-'+room;let ws,ref=0,hb,seen=0,retry;
   const push=(topic,event,payload)=>{if(ws?.readyState===1)ws.send(JSON.stringify({topic,event,payload,ref:String(++ref)}))};
-  (function open(){
+  function open(){
+    clearTimeout(retry);clearInterval(hb);if(ws){ws.onopen=ws.onmessage=ws.onclose=null;ws.close()}
     ws=new WebSocket(RELAY.url+'?apikey='+encodeURIComponent(RELAY.key)+'&vsn=1.0.0');
     ws.onopen=()=>{seen=Date.now();push(T,'phx_join',{config:{broadcast:{self:false,ack:false},presence:{key:''},private:false}});
       hb=setInterval(()=>{if(Date.now()-seen>35000)ws.close();else push('phoenix','heartbeat',{})},15000)};
@@ -165,8 +166,11 @@ function relay(room,on,status){
       if(m.event==='phx_reply'&&m.payload?.status==='ok')status(true);
       else if(m.event==='phx_error'||m.event==='phx_close'||m.event==='phx_reply')ws.close();
       else if(m.event==='broadcast')on(m.payload?.event,m.payload?.payload??{})};
-    ws.onclose=()=>{clearInterval(hb);status(false);setTimeout(open,2000)};
-  })();
+    ws.onclose=()=>{clearInterval(hb);status(false);retry=setTimeout(open,2000)};
+  }
+  open();
+  // 아이폰·아이패드는 화면이 꺼지면 연결이 조용히 끊긴다: 다시 켜면 바로 새로 잇는다
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){status(false);open()}});addEventListener('pageshow',e=>{if(e.persisted)open()});
   return(event,payload={})=>push(T,'broadcast',{type:'broadcast',event,payload});
 }
 const okRoom=r=>/^[\w-]{8,60}$/.test(r)?r:'';
@@ -433,8 +437,8 @@ const room=okRoom(new URLSearchParams(location.search).get('room')??'school-race
 if(room){const d=new Date().toDateString(),old=load('school-day')!==d;save('school-day',d);if(old)setFix('');if(old||box.value.trim()===EX){box.value='';build()}}
 function audio(){if(!soundOn)return;try{ac??=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}linkText()}
 let linked=false,hand=false;
-$('hand').onclick=()=>{hand=true;linkText()};
-function linkText(){document.body.classList.toggle('linked',!!room&&linked&&!hand);const e=$('link');e.hidden=!room;e.textContent=linked?(ac?.state==='running'||!soundOn?'핸드폰 연결 준비됨':'핸드폰 연결 준비됨 · 소리가 나게 이 화면을 한 번 눌러 주세요'):'핸드폰 연결 안 됨 · 여기서 직접 적고 출발할 수 있어요'}
+$('hand').onclick=()=>{hand=!hand;linkText();size()};
+function linkText(){document.body.classList.toggle('linked',!!room&&!hand);$('hand').textContent=hand?'적는 칸 닫기':'직접 적기';const e=$('link');e.hidden=$('hand').hidden=!room;e.textContent=linked?(ac?.state==='running'||!soundOn?'핸드폰 연결 준비됨':'핸드폰 연결 준비됨 · 소리가 나게 이 화면을 한 번 눌러 주세요'):'핸드폰과 연결하는 중…'}
 document.addEventListener('pointerdown',()=>{audio();setTimeout(linkText,300)});
 if(room&&RELAY.url){
   const ME=Date.now()+Math.random(); // 경주 화면이 여러 개 열리면 리모컨은 가장 나중에 연 것 하나만 따른다

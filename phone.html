@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>학교 달리기 리모컨</title>
+<style>
+:root{--ink:#1c2140;--paper:#fffaf0;--go:#ff4f36;--sun:#ffd23f;color-scheme:light}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0 auto;max-width:560px;min-height:100dvh;padding:14px 16px 28px;background:#c9ecff;color:var(--ink);font:18px/1.4 'Apple SD Gothic Neo','Malgun Gothic',sans-serif;display:flex;flex-direction:column;gap:14px}
+h1{font-size:22px;margin:0}
+#st{border-radius:12px;padding:10px 14px;background:#ffd9d2;font-weight:700}#st.on{background:#c8f2d0}
+form{display:flex;gap:8px}
+input{flex:1 1 0;width:0;min-width:0;font:inherit;font-size:24px;padding:12px;border:3px solid var(--ink);border-radius:14px;background:#fff;color:inherit}
+button{font:inherit;font-weight:700;min-height:52px;padding:8px 16px;border:3px solid var(--ink);border-radius:14px;background:var(--paper);color:inherit;touch-action:manipulation}
+button:disabled{opacity:.4}:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+.big{font-size:32px;min-height:92px;background:var(--go);color:#fff;width:100%}
+#msg{min-height:1.4em;font-weight:700}
+ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+li{display:flex;align-items:center;gap:10px;background:#fff;border-radius:14px;padding:6px 6px 6px 14px;font-size:24px;font-weight:700}
+li span{flex:1;min-width:0;overflow-wrap:anywhere}li button{font-size:16px;min-height:44px;padding:6px 10px}li.fix{background:var(--sun)}#fixed{background:var(--sun);border-radius:12px;padding:10px 14px;font-weight:700}
+section{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}html,body{overflow-x:hidden}form button{flex:none;white-space:nowrap}
+.who{font-size:40px;font-weight:800;text-align:center;background:var(--sun);border-radius:18px;padding:18px;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<h1>학교 달리기 리모컨</h1>
+<div id="st" role="status">연결하는 중…</div>
+<section id="setup" hidden>
+  <form id="f"><input id="name" maxlength="20" placeholder="학교 이름" aria-label="학교 이름" autocomplete="off" autocorrect="off" enterkeyhint="send"><button>보내기</button></form>
+  <div id="msg" role="status"></div>
+  <button id="go" class="big" type="button">출발!</button>
+  <div id="fixed" hidden></div>
+  <div id="cnt"></div>
+  <ul id="list"></ul>
+  <button id="clear" type="button">명단 모두 지우기</button>
+</section>
+<section id="race" hidden><div id="lead" class="who"></div><button id="stop" type="button">그만하고 명단으로</button></section>
+<section id="win" hidden><div id="wn" class="who"></div>
+  <button id="pick" class="big" type="button">이 학교로 정하기</button>
+  <button id="again" type="button">다시 달리기</button><button id="edit" type="button">명단 고치기</button></section>
+<script>
+/* 핸드폰 ↔ 마스터 화면 전달 통로(Supabase Realtime 방송, 저장 안 함). run.html과 remote.html이 같은 코드를 쓴다 */
+const RELAY={url:'wss://ntxfohbhxtrnpujsngir.supabase.co/realtime/v1/websocket',key:'sb_publishable_HfNqdxQptD56BK5izntQ_A_ZA6GtF87'};
+function relay(room,on,status){
+  const T='realtime:school-'+room;let ws,ref=0,hb,seen=0,retry;
+  const push=(topic,event,payload)=>{if(ws?.readyState===1)ws.send(JSON.stringify({topic,event,payload,ref:String(++ref)}))};
+  function open(){
+    clearTimeout(retry);clearInterval(hb);if(ws){ws.onopen=ws.onmessage=ws.onclose=null;ws.close()}
+    ws=new WebSocket(RELAY.url+'?apikey='+encodeURIComponent(RELAY.key)+'&vsn=1.0.0');
+    ws.onopen=()=>{seen=Date.now();push(T,'phx_join',{config:{broadcast:{self:false,ack:false},presence:{key:''},private:false}});
+      hb=setInterval(()=>{if(Date.now()-seen>35000)ws.close();else push('phoenix','heartbeat',{})},15000)};
+    ws.onmessage=e=>{seen=Date.now();let m;try{m=JSON.parse(e.data)}catch(_){return}if(m.topic!==T)return;
+      if(m.event==='phx_reply'&&m.payload?.status==='ok')status(true);
+      else if(m.event==='phx_error'||m.event==='phx_close'||m.event==='phx_reply')ws.close();
+      else if(m.event==='broadcast')on(m.payload?.event,m.payload?.payload??{})};
+    ws.onclose=()=>{clearInterval(hb);status(false);retry=setTimeout(open,2000)};
+  }
+  open();
+  // 아이폰·아이패드는 화면이 꺼지면 연결이 조용히 끊긴다: 다시 켜면 바로 새로 잇는다
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){status(false);open()}});addEventListener('pageshow',e=>{if(e.persisted)open()});
+  return(event,payload={})=>push(T,'broadcast',{type:'broadcast',event,payload});
+}
+const okRoom=r=>/^[\w-]{8,60}$/.test(r)?r:'';
+const $=id=>document.getElementById(id);
+const room=okRoom(new URLSearchParams(location.search).get('room')??'school-race-live'); // ?room=은 시험할 때만 쓴다
+let S=null,at=0,net=false,wait=null,send=()=>{};
+const fresh=()=>net&&Date.now()-at<8000;
+function show(){
+  const on=fresh();$('st').className=on?'on':'';
+  $('st').textContent=on?'앞 화면과 연결됐어요':net?'경주 화면을 기다리는 중 · 경주 화면을 띄워 주세요':'인터넷에 연결하는 중…';
+  for(const m of['setup','race','win'])$(m).hidden=S?.mode!==m;
+  document.querySelectorAll('button').forEach(b=>b.disabled=!on);
+  if(!S)return;
+  if(!S.canRun)$('go').disabled=true;if(S.picked)$('pick').disabled=true;if(!S.canRun)$('again').disabled=true;
+  $('pick').textContent=S.picked?'정했어요!':'이 학교로 정하기';
+  $('lead').textContent=S.lead?'지금 1등 · '+S.lead:'준비…';
+  $('wn').textContent=S.winner||'';
+}
+function list(){
+  $('fixed').hidden=!S.fix;$('fixed').textContent='1등 지정됨 · '+S.fix+' (앞 화면에는 안 보여요)';
+  $('cnt').textContent=S.example?'지금은 예시 명단이에요. 이름을 보내면 지워집니다':S.names.length+'곳'+(S.names.length<2?' · 두 곳부터 달릴 수 있어요':'');
+  $('list').replaceChildren(...S.names.map(n=>{const li=document.createElement('li'),t=document.createElement('span'),b=document.createElement('button');t.textContent=n;b.type='button';b.textContent='지우기';b.onclick=()=>send('del',{name:n});const f=document.createElement('button'),on=S.fix===n;f.type='button';f.textContent=on?'지정 풀기':'1등 지정';f.onclick=()=>send('fix',{name:on?'':n});li.className=on?'fix':'';li.append(t,f,b);return li}));
+}
+$('f').onsubmit=e=>{
+  e.preventDefault();const n=$('name').value.replace(/\s+/g,' ').trim();if(!n||!fresh()||wait)return;
+  if(!S.example&&S.names.includes(n)){$('msg').textContent=n+'는 이미 있어요';return}
+  const back=S.visited.includes(n);if(back&&!confirm(n+'는 다녀온 학교예요. 다시 넣을까요?'))return;
+  wait={n,t:Date.now()};$('msg').textContent=n+' 보내는 중…';send('add',{name:n,back});
+};
+for(const id of['go','clear','stop','pick','again','edit'])$(id).onclick=()=>{if(id==='clear'&&!confirm('명단을 모두 지울까요?'))return;send('press',{id})};
+setInterval(()=>{if(wait&&Date.now()-wait.t>5000){$('msg').textContent=wait.n+'가 안 들어갔어요. 다시 보내 주세요';wait=null}show()},1000);
+if(room&&RELAY.url){
+  const push=relay(room,(ev,p)=>{
+    if(ev!=='state'||!Array.isArray(p.names)||!Array.isArray(p.visited)||p.master<S?.master&&fresh())return;
+    S=p;at=Date.now();
+    if(wait&&S.names.includes(wait.n)&&!S.example){$('msg').textContent=wait.n+' 들어갔어요!';wait=null;$('name').value=''}
+    list();show();
+  },ok=>{net=ok;if(ok)send('hello');show()});
+  send=(ev,p={})=>push(ev,{...p,to:S?.master});
+}
+show();
+</script>
+</body>
+</html>
