@@ -90,12 +90,13 @@ for(const id of['go','clear','stop','pick','again','edit'])$(id).onclick=()=>{if
 setInterval(()=>{if(wait&&Date.now()-wait.t>5000){$('msg').textContent=wait.n+'가 안 들어갔어요. 다시 보내 주세요';wait=null}show()},1000);
 if(room&&RELAY.url){
   try{localStorage.setItem('school-room',room)}catch(e){}
-  send=relay(room,(ev,p)=>{
-    if(ev!=='state'||!Array.isArray(p.names)||!Array.isArray(p.visited))return;
+  const push=relay(room,(ev,p)=>{
+    if(ev!=='state'||!Array.isArray(p.names)||!Array.isArray(p.visited)||p.master<S?.master&&fresh())return;
     S=p;at=Date.now();
     if(wait&&S.names.includes(wait.n)&&!S.example){$('msg').textContent=wait.n+' 들어갔어요!';wait=null;$('name').value=''}
     list();show();
   },ok=>{net=ok;if(ok)send('hello');show()});
+  send=(ev,p={})=>push(ev,{...p,to:S?.master});
 }
 show();
 </script>
