@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f2a2a">
+<title>생존게임 리모컨</title>
+<style>
+:root{--bg:#0f2a2a;--card:#173c3b;--pink:#d81b60;--green:#0f7f5f;--gold:#ffd23f;--paper:#fffaf0;--ink:#10201f;--mute:#9cc2bb;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--paper);font-family:'CookieRun','Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-weight:800;padding:12px 12px calc(24px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
+h1{font-size:20px;margin:4px 0 10px;display:flex;justify-content:space-between;align-items:center}
+#st{font-size:14px;padding:6px 10px;border-radius:999px;background:#5a2a2a;margin-bottom:12px}
+#st.on{background:var(--green)}
+.card{background:var(--card);border-radius:16px;padding:12px;margin-bottom:12px}
+.card h2{font-size:15px;color:var(--mute);margin:0 0 8px}
+button{font:inherit;font-size:17px;color:var(--ink);background:var(--paper);border:3px solid var(--ink);border-radius:14px;padding:12px 10px;box-shadow:0 4px 0 var(--ink);touch-action:manipulation}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+button:disabled{opacity:.35}
+button.pink{background:var(--pink);color:#fff}
+button.gold{background:var(--gold)}
+button.green{background:var(--green);color:#fff}
+#steps{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#steps button{font-size:15px;padding:10px 6px}
+#steps button[aria-pressed=true]{background:var(--gold)}
+#act{width:100%;font-size:24px;padding:20px 10px}
+.row{display:flex;gap:8px;margin-top:10px}.row>*{flex:1}
+.now{font-size:22px;text-align:center;margin:4px 0 10px}
+.now b{color:var(--gold)}
+.corners{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cn{background:#0006;border-radius:12px;padding:8px;text-align:center}
+.cn .L{font-size:26px}.cn .n{font-size:30px;color:var(--gold)}
+.cn .ctl{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:6px}
+.cn .ctl button{padding:8px 0;font-size:16px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<h1>📱 생존게임 리모컨 <button id="snd" style="font-size:14px;padding:6px 10px">소리</button></h1>
+<div id="st">인터넷에 연결하는 중…</div>
+
+<div class="card"><h2>순서</h2><div id="steps"></div></div>
+
+<div class="card">
+  <div class="now" id="now">준비…</div>
+  <button class="pink" id="act">실행</button>
+
+  <div id="pMg" hidden><div class="row"><button class="green" id="mgStart">⏱ 시간 시작</button></div></div>
+
+  <div id="pTug" hidden>
+    <h2 style="margin-top:12px">구석마다 몇 명인지 적기</h2>
+    <div class="corners" id="corners"></div>
+    <div class="row"><button id="tugNext">다음 판 ▶</button></div>
+  </div>
+
+  <div id="pBr" hidden><div class="row"><button id="brNext">다음 경기 ▶</button></div></div>
+</div>
+
+<div class="row"><button id="prev">◀ 이전 순서</button><button id="next">다음 순서 ▶</button></div>
+
+<script>
+const RELAY={url:'wss://ntxfohbhxtrnpujsngir.supabase.co/realtime/v1/websocket',key:'sb_publishable_HfNqdxQptD56BK5izntQ_A_ZA6GtF87'};
+/* relay()는 생존게임 진행앱.html과 같은 코드 — 함께 고칠 것 */
+function relay(room,on,status){
+  const T='realtime:survival-'+room;let ws,ref=0,hb,seen=0,retry;
+  const push=(topic,event,payload)=>{if(ws?.readyState===1)ws.send(JSON.stringify({topic,event,payload,ref:String(++ref)}))};
+  function open(){
+    clearTimeout(retry);clearInterval(hb);if(ws){ws.onopen=ws.onmessage=ws.onclose=null;ws.close()}
+    try{ws=new WebSocket(RELAY.url+'?apikey='+encodeURIComponent(RELAY.key)+'&vsn=1.0.0')}catch(e){retry=setTimeout(open,5000);return}
+    ws.onopen=()=>{seen=Date.now();push(T,'phx_join',{config:{broadcast:{self:false,ack:false},presence:{key:''},private:false}});
+      hb=setInterval(()=>{if(Date.now()-seen>35000)ws.close();else push('phoenix','heartbeat',{})},15000)};
+    ws.onmessage=e=>{seen=Date.now();let m;try{m=JSON.parse(e.data)}catch(_){return}if(m.topic!==T)return;
+      if(m.event==='phx_reply'&&m.payload?.status==='ok')status(true);
+      else if(m.event==='phx_error'||m.event==='phx_close'||m.event==='phx_reply')ws.close();
+      else if(m.event==='broadcast')on(m.payload?.event,m.payload?.payload??{})};
+    ws.onclose=()=>{clearInterval(hb);status(false);retry=setTimeout(open,3000)};
+  }
+  open();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){status(false);open()}});addEventListener('pageshow',e=>{if(e.persisted)open()});
+  return(event,payload={})=>push(T,'broadcast',{type:'broadcast',event,payload});
+}
+const okRoom=r=>/^[\w-]{8,60}$/.test(r)?r:'';
+const room=okRoom(new URLSearchParams(location.search).get('room')??'survival-6grade-live');
+const $=id=>document.getElementById(id);
+let S=null,at=0,net=false,send=()=>{};
+const fresh=()=>net&&Date.now()-at<9000;
+const LABEL=['게임 시작 ▶','무궁화 꽃이… 구호','줄다리기 결과 보기','동전 던지기','주사위 굴리기','코인 비 내리기'];
+const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+
+function paint(){
+  const on=fresh();
+  $('st').className=on?'on':'';
+  $('st').textContent=on?'앞 화면과 연결됐어요':net?'앞 화면을 기다리는 중 · 아이들 화면을 켜 주세요':'인터넷에 연결하는 중…';
+  document.querySelectorAll('button').forEach(b=>b.disabled=!on);
+  if(!S) return;
+  $('steps').replaceChildren(...S.names.map((n,i)=>{const b=document.createElement('button');b.textContent=(i?i+'. ':'')+n.replace(/^.*· /,'');b.setAttribute('aria-pressed',S.stage===i);b.disabled=!on;b.onclick=()=>send('go',{i});return b}));
+  $('act').textContent=LABEL[S.stage]||'실행';
+  $('pMg').hidden=S.stage!==1;$('pTug').hidden=S.stage!==2;$('pBr').hidden=S.stage!==3;
+  let now=S.names[S.stage];
+  if(S.stage===1){now=`남은 시간 <b>${fmt(S.mgLeft)}</b> · 구호 <b>${S.chants}/${S.chantMax}</b>`;$('mgStart').textContent=S.mgRun?'⏸ 시간 멈춤':'⏱ 시간 시작';if(S.chants>=S.chantMax)$('act').disabled=true}
+  if(S.stage===2){now=`줄다리기 <b>${S.tugRound}/${S.tugMax}</b>판`+(S.tugDone?' · 결과 나옴':'');if(S.tugDone)$('act').disabled=true;
+    $('corners').replaceChildren(...Object.keys(S.counts).map(k=>{const d=document.createElement('div');d.className='cn';d.innerHTML=`<div class="L">${k}</div><div class="n">${S.counts[k]}</div><div class="ctl"></div>`;
+      [-5,-1,1,5].forEach(v=>{const b=document.createElement('button');b.textContent=v>0?'+'+v:v;b.disabled=!on||S.tugDone;b.onclick=()=>send('tug',{k,d:v});d.querySelector('.ctl').append(b)});return d}));
+    $('tugNext').textContent=S.tugRound>=S.tugMax?'다음 순서로 ▶':'다음 판 ▶'}
+  if(S.stage===3){now=`동전 다리 <b>${S.brGame}/${S.brMax}</b>경기 · <b>${S.brStep}/${S.brSteps}</b>칸 · 지금 <b>${S.coin}</b>`;if(S.brStep>=S.brSteps)$('act').disabled=true;$('brNext').textContent=S.brGame>=S.brMax?'다음 순서로 ▶':'다음 경기 ▶'}
+  if(S.stage===4){now=`파이널 <b>${S.fnRound}/${S.fnMax}</b>판`+(S.die?` · 방금 <b>${S.die}</b>`:'');if(S.fnRound>=S.fnMax)$('act').disabled=true}
+  $('now').innerHTML=now;
+  $('prev').disabled=!on||S.stage===0;$('next').disabled=!on||S.stage===S.names.length-1;
+}
+const cmd=(ev,p)=>()=>{if(fresh())send(ev,p)};
+$('act').onclick=cmd('act');$('mgStart').onclick=cmd('mgStart');$('tugNext').onclick=cmd('tugNext');$('brNext').onclick=cmd('brNext');$('snd').onclick=cmd('sound');
+$('prev').onclick=()=>S&&fresh()&&send('go',{i:S.stage-1});$('next').onclick=()=>S&&fresh()&&send('go',{i:S.stage+1});
+if(room){send=relay(room,(ev,p)=>{if(ev==='state'){S=p;at=Date.now();paint()}},on=>{net=on;if(on)send('hello');paint()})}
+setInterval(paint,1500);paint();
+</script>
+</body>
+</html>
