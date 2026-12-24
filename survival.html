@@ -45,7 +45,7 @@ button.green{background:var(--green);color:#fff}
   <div class="now" id="now">준비…</div>
   <button class="pink" id="act">실행</button>
 
-  <div id="pMg" hidden><div class="row"><button class="green" id="mgStart">⏱ 시간 시작</button></div></div>
+  <div id="pMg" hidden><div class="row"><button class="green" id="mgStart">⏱ 시간 시작</button><button id="mgReset">↺ 다시 시작</button></div></div>
 
   <div id="pTug" hidden>
     <h2 style="margin-top:12px">구석마다 몇 명인지 적기</h2>
@@ -97,7 +97,7 @@ function paint(){
   $('act').textContent=LABEL[S.stage]||'실행';
   $('pMg').hidden=S.stage!==1;$('pTug').hidden=S.stage!==2;$('pBr').hidden=S.stage!==3;
   let now=S.names[S.stage];
-  if(S.stage===1){now=`남은 시간 <b>${fmt(S.mgLeft)}</b> · 구호 <b>${S.chants}/${S.chantMax}</b>`;$('mgStart').textContent=S.mgRun?'⏸ 시간 멈춤':'⏱ 시간 시작';if(S.chants>=S.chantMax)$('act').disabled=true}
+  if(S.stage===1){now=`<b>${S.mgGame}</b>게임 · 남은 시간 <b>${fmt(S.mgLeft)}</b> · 구호 <b>${S.chants}</b>`;$('mgStart').textContent=S.mgRun?'⏸ 시간 멈춤':(S.mgLeft>0&&S.mgLeft<S.mgFull?'▶ 이어서':'⏱ 시간 시작')}
   if(S.stage===2){now=`줄다리기 <b>${S.tugRound}/${S.tugMax}</b>판`+(S.tugDone?' · 결과 나옴':'');if(S.tugDone)$('act').disabled=true;
     $('corners').replaceChildren(...Object.keys(S.counts).map(k=>{const d=document.createElement('div');d.className='cn';d.innerHTML=`<div class="L">${k}</div><div class="n">${S.counts[k]}</div><div class="ctl"></div>`;
       [-5,-1,1,5].forEach(v=>{const b=document.createElement('button');b.textContent=v>0?'+'+v:v;b.disabled=!on||S.tugDone;b.onclick=()=>send('tug',{k,d:v});d.querySelector('.ctl').append(b)});return d}));
@@ -108,7 +108,7 @@ function paint(){
   $('prev').disabled=!on||S.stage===0;$('next').disabled=!on||S.stage===S.names.length-1;
 }
 const cmd=(ev,p)=>()=>{if(fresh())send(ev,p)};
-$('act').onclick=cmd('act');$('mgStart').onclick=cmd('mgStart');$('tugNext').onclick=cmd('tugNext');$('brNext').onclick=cmd('brNext');$('snd').onclick=cmd('sound');
+$('act').onclick=cmd('act');$('mgStart').onclick=cmd('mgStart');$('mgReset').onclick=()=>confirm('무궁화 게임을 처음(1:00)부터 다시 시작할까요?')&&cmd('mgReset')();$('tugNext').onclick=cmd('tugNext');$('brNext').onclick=cmd('brNext');$('snd').onclick=cmd('sound');
 $('prev').onclick=()=>S&&fresh()&&send('go',{i:S.stage-1});$('next').onclick=()=>S&&fresh()&&send('go',{i:S.stage+1});
 if(room){send=relay(room,(ev,p)=>{if(ev==='state'){S=p;at=Date.now();paint()}},on=>{net=on;if(on)send('hello');paint()})}
 setInterval(paint,1500);paint();
