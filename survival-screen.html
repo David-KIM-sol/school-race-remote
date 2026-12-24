@@ -13,6 +13,7 @@
 <script>
 const CONFIG = {
   mugunghwaSec: 60,    // 무궁화 한 게임 시간(초)
+  timerSec: 120,       // 달고나 타이머 처음 시간(초)
   tugRounds: 3,        // 줄다리기 판 수
   bridgeGames: 2,      // 동전 다리 경기 수
   bridgeSteps: 4,      // 동전 다리 한 경기의 동전 수
@@ -47,6 +48,7 @@ header .shapes{color:var(--pink);letter-spacing:.2em}
 header #stageName{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header #clock{font-variant-numeric:tabular-nums;color:var(--mute)}
 header #clock.late{color:var(--gold)}
+header button.on{background:var(--gold)}
 header button{font-size:.8em;padding:.15em .6em;box-shadow:0 3px 0 var(--ink);border-width:3px;border-radius:12px}
 
 main{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2vh 3vw;gap:2.4vh;text-align:center;min-height:0}
@@ -73,6 +75,7 @@ main{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;align
 #chant.stop{color:var(--red)}
 @keyframes pop{from{transform:scale(2.4);opacity:0}}
 #chant.go{color:var(--gold)}
+#tmPresets [aria-pressed=true]{background:var(--gold)}
 #freeze{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;pointer-events:none;
   background:radial-gradient(circle,#ff1744ee 0%,#8b0000f2 70%);opacity:0}
 #freeze b{font-size:clamp(120px,34vh,420px);line-height:1;color:#fff;text-shadow:0 .06em 0 #0008,0 0 .3em #fff8}
@@ -137,7 +140,8 @@ footer .dots i.on{background:var(--pink)}
   <span id="stageName">생존게임</span>
   <span id="clock" title="전체 진행 시간">00:00</span>
   <span id="link" hidden title="핸드폰 리모컨 연결됨">📱</span>
-  <button id="sound" title="소리 켜기/끄기">🔊</button>
+  <button id="music" title="배경 음악 (처음 한 번 음원 파일 고르기 · 오른쪽 클릭: 다른 파일)">🎵</button><input type="file" id="musicFile" accept="audio/*" hidden>
+  <button id="sound" title="효과음 켜기/끄기">🔊</button>
   <button id="full" title="전체 화면">⛶</button>
 </header>
 
@@ -165,9 +169,22 @@ footer .dots i.on{background:var(--pink)}
     </div>
   </section>
 
-  <!-- 2. 줄다리기 -->
-  <section class="stage" data-name="미션 2 · 줄다리기">
-    <div class="badge">MISSION 2 · <span id="tugRound">1</span>판</div>
+  <!-- 2. 달고나 (타이머) -->
+  <section class="stage" data-name="미션 2 · 달고나 (타이머)">
+    <div class="badge">MISSION 2</div>
+    <div class="title" style="font-size:clamp(34px,7.5vh,96px)">달고나 뽑기</div>
+    <div class="rule">모양이 <b>깨지지 않게</b> 조심조심 떼어 내요. 시간 안에 성공하면 코인을 색칠해요.</div>
+    <div class="row"><div class="timer" id="tmTime">2:00</div></div>
+    <div class="row" id="tmPresets">
+      <button class="big" data-s="60">1분</button><button class="big" data-s="120">2분</button><button class="big" data-s="180">3분</button><button class="big" data-s="300">5분</button>
+      <button class="big" data-d="-10">−10초</button><button class="big" data-d="10">+10초</button>
+    </div>
+    <div class="row"><button class="green big" id="tmStart">▶ 시작 (스페이스)</button><button class="big" id="tmReset">↺ 처음으로</button></div>
+  </section>
+
+  <!-- 3. 줄다리기 -->
+  <section class="stage" data-name="미션 3 · 줄다리기">
+    <div class="badge">MISSION 3 · <span id="tugRound">1</span>판</div>
     <div class="title" style="font-size:clamp(34px,7vh,90px)">줄다리기 — 사람이 <span class="p">적은</span> 쪽이 산다!</div>
     <div class="rule">방 네 구석 <b>A·B·C·D</b> 중 하나로 이동하세요. 사람이 가장 적은 구석이 생존, 코인 1개!</div>
     <div class="corners" id="corners"></div>
@@ -178,8 +195,8 @@ footer .dots i.on{background:var(--pink)}
   </section>
 
   <!-- 3. 동전 다리 -->
-  <section class="stage" data-name="미션 3 · 동전 다리 건너기">
-    <div class="badge">MISSION 3 · <span id="brGame">1</span>경기</div>
+  <section class="stage" data-name="미션 4 · 동전 다리 건너기">
+    <div class="badge">MISSION 4 · <span id="brGame">1</span>경기</div>
     <div class="rule">모두 일어서요! <b>앞면 = 손 머리 위 🙌</b> · <b>뒷면 = 손 허리 🤷</b><br>틀리면 앉아요. 끝까지 건너면 <b>코인 2개!</b></div>
     <div class="bridge" id="bridge"></div>
     <div class="coin" id="coin">?</div>
@@ -250,6 +267,21 @@ const buzz = () => beep(120,.5,'sawtooth',.12);
 $('#sound').onclick = () => { soundOn = !soundOn; $('#sound').textContent = soundOn ? '🔊' : '🔇'; };
 $('#full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
 
+/* ---------- 배경 음악: 음원은 이 컴퓨터에서 고르고, 파일은 어디에도 올라가지 않음 ---------- */
+const music = new Audio(); music.loop = true;
+let musicVol = .35, musicDucked = false, musicName = '', duckT = null;
+function musicApply(){ music.volume = musicDucked ? musicVol*.12 : musicVol; const b = $('#music');
+  b.classList.toggle('on', !music.paused); b.textContent = !musicName ? '🎵' : music.paused ? '🎵 ▶' : '🎵 ⏸'; }
+$('#musicFile').onchange = e => { const f = e.target.files[0]; if(!f) return;
+  if(music.src) URL.revokeObjectURL(music.src); music.src = URL.createObjectURL(f); musicName = f.name; musicApply(); music.play().catch(()=>{}); };
+function musicToggle(fromRemote){ if(!musicName){ if(!fromRemote) $('#musicFile').click(); return; } music.paused ? music.play().catch(()=>{}) : music.pause(); }
+$('#music').onclick = () => musicToggle(false);
+$('#music').oncontextmenu = e => { e.preventDefault(); $('#musicFile').click(); };
+function musicVolAdd(d){ musicVol = Math.max(0, Math.min(1, Math.round((musicVol + Math.max(-.5, Math.min(.5, d)))*100)/100)); musicApply(); }
+function musicSeek(t){ if(!musicName || !isFinite(t)) return; music.currentTime = Math.max(0, Math.min(music.duration||t, t)); if(music.paused) music.play().catch(()=>{}); }
+function musicDuck(on){ clearTimeout(duckT); musicDucked = on; musicApply(); }
+['play','pause'].forEach(e=>music.addEventListener(e, ()=>{ musicApply(); pub(); }));
+
 /* ---------- 순서 이동 ---------- */
 stages.forEach(()=>$('#dots').append(document.createElement('i')));
 function show(i){
@@ -282,7 +314,7 @@ $('#mgStart').onclick = () => {
 };
 function mgChant(){
   if(chanting) return;
-  chanting = true; chants++; mgCount(); const gen = mgGen;
+  chanting = true; chants++; mgCount(); const gen = mgGen; musicDuck(true);
   const el = $('#chant'); el.className = 'go'; el.innerHTML = '';
   const words = ['무','궁','화',' ','꽃','이',' ','피','었','습','니','다'];
   // 대부분 아주 빠르게, 가끔 중간에 멈칫했다가 몰아치기 — 매번 다르게
@@ -291,18 +323,37 @@ function mgChant(){
   let t = 0;
   words.forEach((w,i)=>{ t += base + rnd(25) + (i===pauseAt ? pauseLen : 0);
     setTimeout(()=>{ if(gen!==mgGen) return; const s = document.createElement('span'); s.textContent = w===' ' ? '\u00a0' : w; el.append(s); if(w!==' ') sfx('syl',.8,.9+i*.05) || beep(400+i*40,.07,'triangle'); }, t); });
-  setTimeout(()=>{ if(gen!==mgGen) return; el.className = 'stop'; el.textContent = '멈춰!'; freeze(); chanting = false; }, t + 120);
+  setTimeout(()=>{ if(gen!==mgGen) return; el.className = 'stop'; el.textContent = '멈춰!'; freeze(); chanting = false; duckT = setTimeout(()=>musicDuck(false), 1800); }, t + 120);
 }
-function freeze(){ const f = $('#freeze'); f.classList.remove('on'); document.body.classList.remove('shake'); void f.offsetWidth;
-  f.classList.add('on'); document.body.classList.add('shake'); sfx('stop',1,.9) || buzz(); beep(60,.4,'sine',.35);
+function freeze(t='멈춰!', sub='움직이면 탈락!', snd=true){ const f = $('#freeze'); f.querySelector('b').textContent = t; f.querySelector('i').textContent = sub; f.classList.remove('on'); document.body.classList.remove('shake'); void f.offsetWidth;
+  f.classList.add('on'); document.body.classList.add('shake'); if(snd){ sfx('stop',1,.9) || buzz(); beep(60,.4,'sine',.35); }
   setTimeout(()=>document.body.classList.remove('shake'), 500); }
-function mgReset(){ clearInterval(mgTimer); mgTimer = null; mgGen++; chanting = false;
+function mgReset(){ clearInterval(mgTimer); mgTimer = null; mgGen++; chanting = false; musicDuck(false);
   if(mgLeft < CONFIG.mugunghwaSec || chants) mgGame++;
   mgLeft = CONFIG.mugunghwaSec; chants = 0; mgPaint(); mgCount();
   $('#chant').className = ''; $('#chant').innerHTML = '&nbsp;'; $('#mgStart').textContent = '⏱ 시간 시작';
 }
 $('#mgChant').onclick = mgChant;
 $('#mgReset').onclick = mgReset;
+
+/* ---------- 달고나 타이머 ---------- */
+let tmFull = CONFIG.timerSec, tmLeft = tmFull, tmRun = null;
+function tmPaint(){ const el = $('#tmTime'); el.textContent = fmt(tmLeft); el.className = 'timer' + (tmLeft===0?' end':tmLeft<=10?' warn':'');
+  $('#tmStart').textContent = tmRun ? '⏸ 멈춤' : tmLeft>0 && tmLeft<tmFull ? '▶ 이어서' : '▶ 시작 (스페이스)';
+  document.querySelectorAll('#tmPresets [data-s]').forEach(b=>b.setAttribute('aria-pressed', +b.dataset.s===tmFull)); }
+function tmToggle(){
+  if(tmRun){ clearInterval(tmRun); tmRun = null; return tmPaint(); }
+  if(tmLeft===0) tmLeft = tmFull;
+  sfx('start') || beep(880,.15);
+  tmRun = setInterval(()=>{ tmLeft--; if(tmLeft<=10 && tmLeft>0) sfx('tick') || beep(990,.08);
+    if(tmLeft<=0){ clearInterval(tmRun); tmRun = null; sfx('timeup') || buzz(); freeze('끝!', '손을 내려놓아요!', false); }
+    tmPaint(); }, 1000);
+  tmPaint(); }
+function tmSet(s){ clearInterval(tmRun); tmRun = null; tmFull = Math.max(10, Math.min(3600, Math.round(s)||CONFIG.timerSec)); tmLeft = tmFull; tmPaint(); }
+function tmAdd(d){ tmLeft = Math.max(0, Math.min(3600, tmLeft + (Math.max(-600, Math.min(600, Math.round(d)||0))))); if(tmLeft > tmFull) tmFull = tmLeft; tmPaint(); }
+$('#tmStart').onclick = tmToggle;
+$('#tmReset').onclick = () => tmSet(tmFull);
+document.querySelectorAll('#tmPresets button').forEach(b=>b.onclick = () => b.dataset.s ? tmSet(+b.dataset.s) : tmAdd(+b.dataset.d));
 
 /* ---------- 2. 줄다리기 ---------- */
 let tugRound = 1; const counts = {A:0,B:0,C:0,D:0}; let tugDone = false;
@@ -388,7 +439,8 @@ const ROOM=okRoom(new URLSearchParams(location.search).get('room')??'survival-6g
 let send=()=>{}, linked=false;
 function state(){ return {stage:cur, names:stages.map(x=>x.dataset.name), counts, tugRound, tugMax:CONFIG.tugRounds, tugDone,
   brGame, brMax:CONFIG.bridgeGames, brStep, brSteps:CONFIG.bridgeSteps, coin:$('#coin').textContent,
-  fnRound, fnMax:CONFIG.finalRounds, die:hist.at(-1)||null, mgLeft, mgFull:CONFIG.mugunghwaSec, mgRun:!!mgTimer, mgGame, chants, sound:soundOn}; }
+  fnRound, fnMax:CONFIG.finalRounds, die:hist.at(-1)||null, mgLeft, mgFull:CONFIG.mugunghwaSec, mgRun:!!mgTimer, mgGame, chants, tmLeft, tmFull, tmRun:!!tmRun, sound:soundOn,
+  music:{has:!!musicName, play:!music.paused, vol:musicVol, t:Math.floor(music.currentTime||0), dur:Math.floor(music.duration||0)}}; }
 const pub = () => send('state', state());
 if(ROOM){
   send = relay(ROOM, (ev,p)=>{
@@ -397,6 +449,12 @@ if(ROOM){
     else if(ev==='act') ACT[cur]?.();
     else if(ev==='mgStart') $('#mgStart').click();
     else if(ev==='mgReset') mgReset();
+    else if(ev==='tmReset') tmSet(tmFull);
+    else if(ev==='music') musicToggle(true);
+    else if(ev==='musicVol') musicVolAdd(Number(p.d)||0);
+    else if(ev==='musicSeek') musicSeek(Number(p.t));
+    else if(ev==='tmSet') tmSet(Number(p.s));
+    else if(ev==='tmAdd') tmAdd(Number(p.d));
     else if(ev==='tug' && counts[p.k]!==undefined && !tugDone){ counts[p.k]=Math.max(0,counts[p.k]+(+p.d||0)); tugBuild(); }
     else if(ev==='tugNext') $('#tugNext').click();
     else if(ev==='brNext') $('#brNext').click();
@@ -407,7 +465,7 @@ if(ROOM){
 }
 
 /* ---------- 키보드 ---------- */
-const ACT = [()=>show(1), mgChant, tugGo, brFlip, fnRoll, rain];
+const ACT = [()=>show(1), mgChant, tmToggle, tugGo, brFlip, fnRoll, rain];
 document.addEventListener('keydown', e => {
   if(e.key==='ArrowRight' || e.key==='PageDown'){ show(cur+1); e.preventDefault(); }
   else if(e.key==='ArrowLeft' || e.key==='PageUp'){ show(cur-1); e.preventDefault(); }
@@ -423,7 +481,7 @@ document.addEventListener('keydown', e => {
     requestAnimationFrame(loop); })();
 })();
 
-tugBuild(); brBuild(); mgPaint(); mgCount(); show(0);
+tugBuild(); brBuild(); mgPaint(); mgCount(); tmPaint(); show(0);
 </script>
 </body>
 </html>

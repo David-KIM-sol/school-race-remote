@@ -22,7 +22,7 @@ button.gold{background:var(--gold)}
 button.green{background:var(--green);color:#fff}
 #steps{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #steps button{font-size:15px;padding:10px 6px}
-#steps button[aria-pressed=true]{background:var(--gold)}
+#steps button[aria-pressed=true],#pTm [aria-pressed=true]{background:var(--gold)}
 #act{width:100%;font-size:24px;padding:20px 10px}
 .row{display:flex;gap:8px;margin-top:10px}.row>*{flex:1}
 .now{font-size:22px;text-align:center;margin:4px 0 10px}
@@ -47,6 +47,11 @@ button.green{background:var(--green);color:#fff}
 
   <div id="pMg" hidden><div class="row"><button class="green" id="mgStart">⏱ 시간 시작</button><button id="mgReset">↺ 다시 시작</button></div></div>
 
+  <div id="pTm" hidden>
+    <div class="row"><button data-s="60">1분</button><button data-s="120">2분</button><button data-s="180">3분</button><button data-s="300">5분</button></div>
+    <div class="row"><button data-d="-10">−10초</button><button data-d="10">+10초</button><button id="tmReset">↺ 처음으로</button></div>
+  </div>
+
   <div id="pTug" hidden>
     <h2 style="margin-top:12px">구석마다 몇 명인지 적기</h2>
     <div class="corners" id="corners"></div>
@@ -54,6 +59,12 @@ button.green{background:var(--green);color:#fff}
   </div>
 
   <div id="pBr" hidden><div class="row"><button id="brNext">다음 경기 ▶</button></div></div>
+</div>
+
+<div class="card"><h2>🎵 음악</h2>
+  <div class="now" id="mNow">앞 화면에서 🎵을 눌러 음원 파일을 먼저 골라 주세요</div>
+  <div class="row"><button class="green" id="mPlay">▶ 재생</button><button id="mDown">🔉 작게</button><button id="mUp">🔊 크게</button></div>
+  <div class="row"><button data-t="0">처음부터</button><button data-t="1829">해피데이 30:29</button><button data-t="2093">선물 34:53</button></div>
 </div>
 
 <div class="row"><button id="prev">◀ 이전 순서</button><button id="next">다음 순서 ▶</button></div>
@@ -87,7 +98,7 @@ let S=null,at=0,net=false,send=()=>{};
 const esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const clean=v=>typeof v==='string'?esc(v):typeof v==='number'||typeof v==='boolean'||v==null?v:Array.isArray(v)?v.map(clean):Object.fromEntries(Object.entries(v).map(([k,x])=>[esc(k),clean(x)]));
 const fresh=()=>net&&Date.now()-at<9000;
-const LABEL=['게임 시작 ▶','무궁화 꽃이… 구호','줄다리기 결과 보기','동전 던지기','주사위 굴리기','코인 비 내리기'];
+const LABEL=['게임 시작 ▶','무궁화 꽃이… 구호','타이머 시작 / 멈춤','줄다리기 결과 보기','동전 던지기','주사위 굴리기','코인 비 내리기'];
 const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 
 function paint(){
@@ -98,20 +109,28 @@ function paint(){
   if(!S) return;
   $('steps').replaceChildren(...S.names.map((n,i)=>{const b=document.createElement('button');b.textContent=(i?i+'. ':'')+n.replace(/^.*· /,'');b.setAttribute('aria-pressed',S.stage===i);b.disabled=!on;b.onclick=()=>send('go',{i});return b}));
   $('act').textContent=LABEL[S.stage]||'실행';
-  $('pMg').hidden=S.stage!==1;$('pTug').hidden=S.stage!==2;$('pBr').hidden=S.stage!==3;
+  $('pMg').hidden=S.stage!==1;$('pTm').hidden=S.stage!==2;$('pTug').hidden=S.stage!==3;$('pBr').hidden=S.stage!==4;
   let now=S.names[S.stage];
+  const M=S.music||{};
+  $('mNow').innerHTML=M.has?`${M.play?'재생 중':'멈춤'} · <b>${fmt(M.t)}</b> / ${fmt(M.dur)} · 크기 <b>${Math.round(M.vol*100)}%</b>`:'앞 화면에서 🎵을 눌러 음원 파일을 먼저 골라 주세요';
+  $('mPlay').textContent=M.play?'⏸ 음악 멈춤':'▶ 음악 재생';
+  document.querySelectorAll('#mPlay,#mDown,#mUp,[data-t]').forEach(b=>b.disabled=!on||!M.has);
   if(S.stage===1){now=`<b>${S.mgGame}</b>게임 · 남은 시간 <b>${fmt(S.mgLeft)}</b> · 구호 <b>${S.chants}</b>`;$('mgStart').textContent=S.mgRun?'⏸ 시간 멈춤':(S.mgLeft>0&&S.mgLeft<S.mgFull?'▶ 이어서':'⏱ 시간 시작')}
-  if(S.stage===2){now=`줄다리기 <b>${S.tugRound}/${S.tugMax}</b>판`+(S.tugDone?' · 결과 나옴':'');if(S.tugDone)$('act').disabled=true;
+  if(S.stage===2){now=`달고나 타이머 <b>${fmt(S.tmLeft)}</b> / ${fmt(S.tmFull)}`+(S.tmRun?' · 흐르는 중':'');$('act').textContent=S.tmRun?'⏸ 타이머 멈춤':(S.tmLeft>0&&S.tmLeft<S.tmFull?'▶ 이어서':'▶ 타이머 시작');
+    document.querySelectorAll('#pTm [data-s]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===S.tmFull))}
+  if(S.stage===3){now=`줄다리기 <b>${S.tugRound}/${S.tugMax}</b>판`+(S.tugDone?' · 결과 나옴':'');if(S.tugDone)$('act').disabled=true;
     $('corners').replaceChildren(...Object.keys(S.counts).map(k=>{const d=document.createElement('div');d.className='cn';d.innerHTML=`<div class="L">${k}</div><div class="n">${S.counts[k]}</div><div class="ctl"></div>`;
       [-5,-1,1,5].forEach(v=>{const b=document.createElement('button');b.textContent=v>0?'+'+v:v;b.disabled=!on||S.tugDone;b.onclick=()=>send('tug',{k,d:v});d.querySelector('.ctl').append(b)});return d}));
     $('tugNext').textContent=S.tugRound>=S.tugMax?'다음 순서로 ▶':'다음 판 ▶'}
-  if(S.stage===3){now=`동전 다리 <b>${S.brGame}/${S.brMax}</b>경기 · <b>${S.brStep}/${S.brSteps}</b>칸 · 지금 <b>${S.coin}</b>`;if(S.brStep>=S.brSteps)$('act').disabled=true;$('brNext').textContent=S.brGame>=S.brMax?'다음 순서로 ▶':'다음 경기 ▶'}
-  if(S.stage===4){now=`파이널 <b>${S.fnRound}/${S.fnMax}</b>판`+(S.die?` · 방금 <b>${S.die}</b>`:'');if(S.fnRound>=S.fnMax)$('act').disabled=true}
+  if(S.stage===4){now=`동전 다리 <b>${S.brGame}/${S.brMax}</b>경기 · <b>${S.brStep}/${S.brSteps}</b>칸 · 지금 <b>${S.coin}</b>`;if(S.brStep>=S.brSteps)$('act').disabled=true;$('brNext').textContent=S.brGame>=S.brMax?'다음 순서로 ▶':'다음 경기 ▶'}
+  if(S.stage===5){now=`파이널 <b>${S.fnRound}/${S.fnMax}</b>판`+(S.die?` · 방금 <b>${S.die}</b>`:'');if(S.fnRound>=S.fnMax)$('act').disabled=true}
   $('now').innerHTML=now;
   $('prev').disabled=!on||S.stage===0;$('next').disabled=!on||S.stage===S.names.length-1;
 }
 const cmd=(ev,p)=>()=>{if(fresh())send(ev,p)};
-$('act').onclick=cmd('act');$('mgStart').onclick=cmd('mgStart');$('mgReset').onclick=()=>confirm('무궁화 게임을 처음(1:00)부터 다시 시작할까요?')&&cmd('mgReset')();$('tugNext').onclick=cmd('tugNext');$('brNext').onclick=cmd('brNext');$('snd').onclick=cmd('sound');
+$('act').onclick=cmd('act');$('mgStart').onclick=cmd('mgStart');$('mgReset').onclick=()=>confirm('무궁화 게임을 처음(1:00)부터 다시 시작할까요?')&&cmd('mgReset')();$('tugNext').onclick=cmd('tugNext');$('tmReset').onclick=cmd('tmReset');
+$('mPlay').onclick=cmd('music');$('mDown').onclick=cmd('musicVol',{d:-.1});$('mUp').onclick=cmd('musicVol',{d:.1});document.querySelectorAll('[data-t]').forEach(b=>b.onclick=cmd('musicSeek',{t:+b.dataset.t}));
+document.querySelectorAll('#pTm [data-s]').forEach(b=>b.onclick=cmd('tmSet',{s:+b.dataset.s}));document.querySelectorAll('#pTm [data-d]').forEach(b=>b.onclick=cmd('tmAdd',{d:+b.dataset.d}));$('brNext').onclick=cmd('brNext');$('snd').onclick=cmd('sound');
 $('prev').onclick=()=>S&&fresh()&&send('go',{i:S.stage-1});$('next').onclick=()=>S&&fresh()&&send('go',{i:S.stage+1});
 if(room){send=relay(room,(ev,p)=>{if(ev==='state'){S=clean(p);at=Date.now();paint()}},on=>{net=on;if(on)send('hello');paint()})}
 setInterval(paint,1500);paint();
