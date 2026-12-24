@@ -83,6 +83,9 @@ const okRoom=r=>/^[\w-]{8,60}$/.test(r)?r:'';
 const room=okRoom(new URLSearchParams(location.search).get('room')??'survival-6grade-live');
 const $=id=>document.getElementById(id);
 let S=null,at=0,net=false,send=()=>{};
+// 받은 상태의 글자는 모두 HTML 이스케이프 (방 이름을 아는 누구나 보낼 수 있으므로)
+const esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const clean=v=>typeof v==='string'?esc(v):typeof v==='number'||typeof v==='boolean'||v==null?v:Array.isArray(v)?v.map(clean):Object.fromEntries(Object.entries(v).map(([k,x])=>[esc(k),clean(x)]));
 const fresh=()=>net&&Date.now()-at<9000;
 const LABEL=['게임 시작 ▶','무궁화 꽃이… 구호','줄다리기 결과 보기','동전 던지기','주사위 굴리기','코인 비 내리기'];
 const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
@@ -110,7 +113,7 @@ function paint(){
 const cmd=(ev,p)=>()=>{if(fresh())send(ev,p)};
 $('act').onclick=cmd('act');$('mgStart').onclick=cmd('mgStart');$('mgReset').onclick=()=>confirm('무궁화 게임을 처음(1:00)부터 다시 시작할까요?')&&cmd('mgReset')();$('tugNext').onclick=cmd('tugNext');$('brNext').onclick=cmd('brNext');$('snd').onclick=cmd('sound');
 $('prev').onclick=()=>S&&fresh()&&send('go',{i:S.stage-1});$('next').onclick=()=>S&&fresh()&&send('go',{i:S.stage+1});
-if(room){send=relay(room,(ev,p)=>{if(ev==='state'){S=p;at=Date.now();paint()}},on=>{net=on;if(on)send('hello');paint()})}
+if(room){send=relay(room,(ev,p)=>{if(ev==='state'){S=clean(p);at=Date.now();paint()}},on=>{net=on;if(on)send('hello');paint()})}
 setInterval(paint,1500);paint();
 </script>
 </body>
