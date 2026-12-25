@@ -58,6 +58,18 @@ main{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;align
 .sub{font-size:clamp(20px,4vh,52px);color:var(--gold)}
 .rule{font-size:clamp(18px,3.4vh,42px);line-height:1.45;max-width:90vw;color:#e8fff9}
 .rule b{color:var(--gold)}
+/* 핵심 단어만 (설명은 진행자가 말로) */
+.keys{display:flex;flex-wrap:wrap;gap:1.4vw;justify-content:center}
+.keys span{font-size:clamp(24px,5.4vh,68px);padding:.12em .7em;border-radius:999px;background:#ffffff14;border:4px solid #ffffff30}
+.keys b{color:var(--gold)}
+.core{font-size:clamp(40px,10vh,130px);line-height:1.15}
+.core b{color:var(--gold)}
+body{word-break:keep-all}
+/* 핸드폰처럼 세로로 긴 화면 */
+@media (max-aspect-ratio:1/1){
+  .title,.core{font-size:10vw !important} .keys span{font-size:5vw} .sub{font-size:4.6vw}
+  .hint,#stageName{display:none} header{gap:2vw}
+}
 .row{display:flex;gap:2vw;align-items:center;justify-content:center;flex-wrap:wrap}
 .big{font-size:clamp(22px,4.6vh,56px)}
 .huge{font-size:clamp(60px,22vh,280px);line-height:1;font-variant-numeric:tabular-nums}
@@ -150,7 +162,7 @@ footer .dots i.on{background:var(--pink)}
   <section class="stage" data-name="표지">
     <div class="sub">오륜교회 6학년부 · 성탄 2부</div>
     <div class="title">생존게임<br><span class="p">최후의 1인</span></div>
-    <div class="rule">미션을 통과할 때마다 <b>코인</b>을 모아요.<br>마지막까지 코인을 지키는 사람이 살아남습니다!</div>
+    <div class="keys"><span>🪙 <b>코인</b>을 지켜라!</span></div>
     <button class="pink big" data-act="next">게임 시작 ▶</button>
   </section>
 
@@ -158,12 +170,12 @@ footer .dots i.on{background:var(--pink)}
   <section class="stage" data-name="미션 1 · 무궁화 꽃이 피었습니다">
     <div class="badge">MISSION 1</div>
     <div class="title" style="font-size:clamp(34px,7.5vh,96px)">무궁화 꽃이 피었습니다</div>
-    <div class="rule">구호가 나오는 동안 <b>두 선에 닿지 않게</b> 펜으로 길을 이어요.<br><b>"멈춰!"</b> 할 때 움직이다 걸리면 이번 미션은 끝! 성공한 길만큼 코인을 색칠해요.</div>
+    <div class="keys"><span>✏️ 선에 닿으면 ✕</span><span>🛑 <b>멈춰!</b> = 얼음</span></div>
     <div class="row"><div class="timer" id="mgTimer" style="font-size:clamp(56px,14vh,180px)">1:00</div></div>
     <div id="chant">&nbsp;</div>
     <div class="row">
       <button class="green big" id="mgStart">⏱ 시간 시작</button>
-      <button class="pink big" id="mgChant">무궁화 꽃이… (스페이스)</button>
+      <button class="pink big" id="mgChant">무궁화 꽃이…</button>
       <button class="big" id="mgReset">↺ 다시 시작</button>
       <span class="big" id="mgCount">1게임 · 구호 0</span>
     </div>
@@ -173,23 +185,22 @@ footer .dots i.on{background:var(--pink)}
   <section class="stage" data-name="미션 2 · 달고나 (타이머)">
     <div class="badge">MISSION 2</div>
     <div class="title" style="font-size:clamp(34px,7.5vh,96px)">달고나 뽑기</div>
-    <div class="rule">모양이 <b>깨지지 않게</b> 조심조심 떼어 내요. 시간 안에 성공하면 코인을 색칠해요.</div>
+    <div class="keys"><span>🍪 조심조심</span><span>💥 깨지면 ✕</span></div>
     <div class="row"><div class="timer" id="tmTime">2:00</div></div>
     <div class="row" id="tmPresets">
       <button class="big" data-s="60">1분</button><button class="big" data-s="120">2분</button><button class="big" data-s="180">3분</button><button class="big" data-s="300">5분</button>
       <button class="big" data-d="-10">−10초</button><button class="big" data-d="10">+10초</button>
     </div>
-    <div class="row"><button class="green big" id="tmStart">▶ 시작 (스페이스)</button><button class="big" id="tmReset">↺ 처음으로</button></div>
+    <div class="row"><button class="green big" id="tmStart">▶ 시작</button><button class="big" id="tmReset">↺ 처음으로</button></div>
   </section>
 
   <!-- 3. 줄다리기 -->
   <section class="stage" data-name="미션 3 · 줄다리기">
     <div class="badge">MISSION 3 · <span id="tugRound">1</span>판</div>
-    <div class="title" style="font-size:clamp(34px,7vh,90px)">줄다리기 — 사람이 <span class="p">적은</span> 쪽이 산다!</div>
-    <div class="rule">방 네 구석 <b>A·B·C·D</b> 중 하나로 이동하세요. 사람이 가장 적은 구석이 생존, 코인 1개!</div>
+    <div class="title" style="font-size:clamp(34px,7vh,90px)"><span class="p">적은</span> 쪽이 산다!</div>
     <div class="corners" id="corners"></div>
     <div class="row">
-      <button class="pink big" id="tugGo">결과 보기 (스페이스)</button>
+      <button class="pink big" id="tugGo">결과 보기</button>
       <button class="big" id="tugNext">다음 판 ▶</button>
     </div>
   </section>
@@ -197,11 +208,11 @@ footer .dots i.on{background:var(--pink)}
   <!-- 3. 동전 다리 -->
   <section class="stage" data-name="미션 4 · 동전 다리 건너기">
     <div class="badge">MISSION 4 · <span id="brGame">1</span>경기</div>
-    <div class="rule">모두 일어서요! <b>앞면 = 손 머리 위 🙌</b> · <b>뒷면 = 손 허리 🤷</b><br>틀리면 앉아요. 끝까지 건너면 <b>코인 2개!</b></div>
+    <div class="keys"><span>🙌 <b>앞</b></span><span>🤷 <b>뒤</b></span><span>🏁 코인 2</span></div>
     <div class="bridge" id="bridge"></div>
     <div class="coin" id="coin">?</div>
     <div class="row">
-      <button class="pink big" id="brFlip">동전 던지기 (스페이스)</button>
+      <button class="pink big" id="brFlip">동전 던지기</button>
       <button class="big" id="brNext">다음 경기 ▶</button>
     </div>
   </section>
@@ -209,10 +220,10 @@ footer .dots i.on{background:var(--pink)}
   <!-- 4. 파이널 -->
   <section class="stage" data-name="파이널 · 오징어 폭탄 게임">
     <div class="badge">FINAL · <span id="fnRound">1</span> / <span id="fnMax">8</span>판</div>
-    <div class="rule">주사위 숫자를 <b>예측해서 적어요.</b> 틀리면 코인 1개가 <b>폭탄💣</b>에 사라져요!<br>남은 사람이 5명 이하가 되면 앞으로 나와 결승!</div>
+    <div class="keys"><span>🎲 숫자 예측</span><span>💣 틀리면 코인 −1</span></div>
     <div class="die" id="die"></div>
     <div class="row">
-      <button class="pink big" id="fnRoll">주사위 굴리기 (스페이스)</button>
+      <button class="pink big" id="fnRoll">주사위 굴리기</button>
     </div>
     <div class="hist" id="hist"></div>
   </section>
@@ -220,9 +231,9 @@ footer .dots i.on{background:var(--pink)}
   <!-- 5. 선물 코인 -->
   <section class="stage" id="gift" data-name="마무리 · 선물 코인">
     <div class="title">🎁 <span class="p">선물 코인</span></div>
-    <div class="msg">오늘 게임은 <b>최후의 1인</b>만 살아남았죠?<br>그런데 성탄절에 오신 예수님은<br><b>코인이 하나도 없는 사람까지</b> 모두 살리러 오셨어요.</div>
-    <div class="sub">메리 크리스마스! 모두에게 선물 코인을 드려요</div>
-    <button class="gold big" id="rainBtn">코인 비 내리기 (스페이스)</button>
+    <div class="core"><b>모두</b>를 살리러<br>오신 예수님</div>
+    <div class="sub">메리 크리스마스!</div>
+    <button class="gold big" id="rainBtn">코인 비 내리기</button>
   </section>
 </main>
 
@@ -339,7 +350,7 @@ $('#mgReset').onclick = mgReset;
 /* ---------- 달고나 타이머 ---------- */
 let tmFull = CONFIG.timerSec, tmLeft = tmFull, tmRun = null;
 function tmPaint(){ const el = $('#tmTime'); el.textContent = fmt(tmLeft); el.className = 'timer' + (tmLeft===0?' end':tmLeft<=10?' warn':'');
-  $('#tmStart').textContent = tmRun ? '⏸ 멈춤' : tmLeft>0 && tmLeft<tmFull ? '▶ 이어서' : '▶ 시작 (스페이스)';
+  $('#tmStart').textContent = tmRun ? '⏸ 멈춤' : tmLeft>0 && tmLeft<tmFull ? '▶ 이어서' : '▶ 시작';
   document.querySelectorAll('#tmPresets [data-s]').forEach(b=>b.setAttribute('aria-pressed', +b.dataset.s===tmFull)); }
 function tmToggle(){
   if(tmRun){ clearInterval(tmRun); tmRun = null; return tmPaint(); }
